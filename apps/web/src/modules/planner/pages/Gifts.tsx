@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { Cake, ChevronUp, EyeOff, ExternalLink, Gift, Pencil, Printer, Store, TreePine, User, X } from 'lucide-react'
+import { Cake, ChevronUp, EyeOff, RefreshCw, ExternalLink, Gift, Pencil, Printer, Store, TreePine, User, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
@@ -161,6 +161,7 @@ export default function Gifts() {
   // The link's price is the Cost until the gift is purchased: read once per page load (per link, so an edited link is
   // read straight away), at most every PRICE_EVERY per device. Only a changed price is saved.
   const priced = useRef(new Set<string>())
+  const [refreshing, setRefreshing] = useState<string | null>(null) // the gift whose price is being read right now
   useEffect(() => {
     const seen = readPriceTimes()
     for (const g of all) {
@@ -168,16 +169,18 @@ export default function Gifts() {
       const key = `${g.id} ${link}`
       if (!/^https?:\/\//i.test(link) || g.purchased || priced.current.has(key) || Date.now() - (seen[key] ?? 0) < PRICE_EVERY) continue
       priced.current.add(key)
-      queue.current = queue.current.then(() =>
-        api
+      queue.current = queue.current.then(() => {
+        setRefreshing(g.id)
+        return api
           .post<{ price: number }>('/link-price', { url: link })
           .then(({ price }) => {
             writePriceTime(key)
             const cur = latest.current.find((x) => x.id === g.id)
             if (cur && !cur.purchased && String(cur.link ?? '').trim() === link && price > 0 && (String(cur.actual ?? '').trim() === '' || num(cur.actual) !== price)) return save({ ...cur, actual: price, budget: '' })
           }, (e) => e instanceof ApiError && e.status === 422 && writePriceTime(key)) // 422: no readable price; anything else: try on the next load
-          .catch(() => {}),
-      )
+          .catch(() => {})
+          .finally(() => setRefreshing((id) => (id === g.id ? null : id)))
+      })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [all])
@@ -361,7 +364,10 @@ export default function Gifts() {
               </span>
               <span className="gt-idea">{g.idea}</span>
               <span className="gt-foot">
-                <span className="gt-price">{hasCost(g) ? money(giftCost(g), currency) : '—'}</span>
+                <span className="gt-price">
+                  {hasCost(g) ? money(giftCost(g), currency) : '—'}
+                  {refreshing === g.id && <RefreshCw size={12} className="spin gt-refresh" role="img" aria-label="Refreshing price" />}
+                </span>
                 <TagIcons gift={g} tags={tags} />
               </span>
             </motion.button>

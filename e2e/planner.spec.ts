@@ -65,9 +65,10 @@ test.describe('planner', () => {
     });
     // The link's price replaces a typed Cost; only the Target link has a readable price here.
     const priceLookups: string[] = [];
-    await page.route('**/api/planner/link-price', (route) => {
+    await page.route('**/api/planner/link-price', async (route) => {
       const url = route.request().postDataJSON().url;
       priceLookups.push(url);
+      if (url === keepLink) await new Promise((r) => setTimeout(r, 1500)); // long enough to see the refreshing icon
       return url === keepLink ? route.fulfill({ json: { price: 24.5 } }) : route.fulfill({ status: 422, json: { error: "Couldn't find a price on this page" } });
     });
     Object.assign(gifts[2]!, { actual: 30 });
@@ -91,7 +92,9 @@ test.describe('planner', () => {
     expect((await fixed).postDataJSON()).toMatchObject({ image: 'https://m.media-amazon.com/images/I/81right._AC_SL1500_.jpg', imageTry: 4 });
     expect((await unwalled).postDataJSON()).toMatchObject({ image: 'https://m.media-amazon.com/images/I/81right._AC_SL1500_.jpg', imageTry: 4 });
     expect(lookups.sort()).toEqual([link, wrongLink, walledLink].sort()); // the other store's photo and the checked Amazon photo are never looked up again
+    await expect(page.getByRole('button', { name: /Other store\. Tap to expand/ }).getByRole('img', { name: 'Refreshing price' })).toBeVisible();
     expect((await repriced).postDataJSON()).toMatchObject({ actual: 24.5 });
+    await expect(page.getByRole('img', { name: 'Refreshing price' })).toHaveCount(0);
     expect(priceLookups).not.toContain('https://a.co/d/done');
     // The photo spans the whole tile (a global img max-width once left a gap on the right).
     const tile = page.getByRole('button', { name: /Other store\. Tap to expand/ });
