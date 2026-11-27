@@ -24,6 +24,8 @@ export type CollectionName =
   | 'bday_gifts'
   | 'bday_decorations'
   | 'bday_yes_day'
+  | 'notes'
+  | 'bday_notes'
 
 export type Settings = {
   name: string

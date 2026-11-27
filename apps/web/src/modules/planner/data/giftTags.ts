@@ -15,3 +15,10 @@ export const GIFT_TAGS: GiftTag[] = [
 ]
 
 export const activeTags = (g: Item) => GIFT_TAGS.filter((t) => !!g[t.key])
+
+/** Gift priority: a plain string on the gift; gifts without one sort after Low. */
+export const PRIORITIES = ['High', 'Medium', 'Low']
+export const prioRank = (g: Item) => {
+  const i = PRIORITIES.indexOf(String(g.priority))
+  return i < 0 ? PRIORITIES.length : i
+}

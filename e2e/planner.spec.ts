@@ -4,8 +4,8 @@ import { ART, expectNoOverflow, goTo, openMenu, signIn, watchErrors } from './he
 
 const P = '/app/planner';
 const PAGES = [
-  ...['dashboard', 'setup', 'todos', 'budget', 'gifts', 'cards', 'decorations', 'shopping', 'meals', 'traditions', 'travel'].map((p) => `${P}/christmas/${p}`),
-  ...['budget', 'gifts', 'decorations', 'yes-day'].map((p) => `${P}/birthday/${p}`),
+  ...['dashboard', 'setup', 'todos', 'budget', 'gifts', 'cards', 'decorations', 'shopping', 'meals', 'traditions', 'travel', 'notes'].map((p) => `${P}/christmas/${p}`),
+  ...['budget', 'gifts', 'decorations', 'yes-day', 'notes'].map((p) => `${P}/birthday/${p}`),
 ];
 
 /** Opens a planner page from the sidebar (the Menu drawer on phones), which lists Christmas and Birthdays pages separately. */
@@ -45,7 +45,8 @@ test.describe('planner', () => {
       // Saved blank by version 3, when a store's bot wall still read as "no photo": looked up once more.
       { id: 'walled-gift', recipient: 'Nana', idea: 'Walled store', link: walledLink, image: '', imageFor: walledLink, imageTry: 3 },
       // A photo that version 3 already checked is never looked up again.
-      { id: 'done-gift', recipient: 'Nana', idea: 'Checked photo', link: 'https://a.co/d/done', image: 'https://m.media-amazon.com/images/I/done.jpg', imageFor: 'https://a.co/d/done', imageTry: 3 },
+      // Purchased, so its Cost is frozen: its price is never read.
+      { id: 'done-gift', recipient: 'Nana', idea: 'Checked photo', link: 'https://a.co/d/done', image: 'https://m.media-amazon.com/images/I/done.jpg', imageFor: 'https://a.co/d/done', imageTry: 3, purchased: true },
     ];
     const ids = gifts.map((g) => g.id);
     await page.route(/\/api\/planner\/years\/\d{4}$/, async (route) => {
@@ -62,6 +63,15 @@ test.describe('planner', () => {
       const url = route.request().postDataJSON().url;
       return route.fulfill({ json: { image: url === link ? 'https://m.media-amazon.com/images/I/retry.jpg' : 'https://m.media-amazon.com/images/I/81right._AC_SL1500_.jpg' } });
     });
+    // The link's price replaces a typed Cost; only the Target link has a readable price here.
+    const priceLookups: string[] = [];
+    await page.route('**/api/planner/link-price', (route) => {
+      const url = route.request().postDataJSON().url;
+      priceLookups.push(url);
+      return url === keepLink ? route.fulfill({ json: { price: 24.5 } }) : route.fulfill({ status: 422, json: { error: "Couldn't find a price on this page" } });
+    });
+    Object.assign(gifts[2]!, { actual: 30 });
+    const repriced = page.waitForRequest((r) => r.method() === 'PUT' && r.url().includes('/items/gifts/keep-gift'));
     // Answer the saves here so the shared test database never holds these gifts.
     await page.route(/\/items\/gifts\/(retry|wrong|keep|walled|done)-gift$/, (route) => route.fulfill({ json: route.request().postDataJSON() }));
     const saved = page.waitForRequest((r) => r.method() === 'PUT' && r.url().includes('/items/gifts/retry-gift'));
@@ -81,6 +91,8 @@ test.describe('planner', () => {
     expect((await fixed).postDataJSON()).toMatchObject({ image: 'https://m.media-amazon.com/images/I/81right._AC_SL1500_.jpg', imageTry: 4 });
     expect((await unwalled).postDataJSON()).toMatchObject({ image: 'https://m.media-amazon.com/images/I/81right._AC_SL1500_.jpg', imageTry: 4 });
     expect(lookups.sort()).toEqual([link, wrongLink, walledLink].sort()); // the other store's photo and the checked Amazon photo are never looked up again
+    expect((await repriced).postDataJSON()).toMatchObject({ actual: 24.5 });
+    expect(priceLookups).not.toContain('https://a.co/d/done');
     // The photo spans the whole tile (a global img max-width once left a gap on the right).
     const tile = page.getByRole('button', { name: /Other store\. Tap to expand/ });
     const [t, img] = [await tile.boundingBox(), await tile.locator('.gt-img').boundingBox()];
@@ -97,6 +109,14 @@ test.describe('planner', () => {
     await expect(page.getByRole('button', { name: /Checked photo\. Tap to expand/ })).toHaveCount(0);
     // The readout at the top counts only that buyer's gifts too.
     await expect(page.locator('.stat', { hasText: 'Gift ideas' }).locator('.stat-value')).toHaveText('2');
+    // Priority: a badge on the tile and a filter row.
+    Object.assign(gifts[0]!, { priority: 'High' });
+    Object.assign(gifts[2]!, { priority: 'Low' });
+    await page.reload();
+    await expect(page.getByRole('button', { name: /Old lookup\. Tap to expand/ }).getByRole('img', { name: 'High priority' })).toBeVisible();
+    await page.getByRole('group', { name: 'Filter by priority' }).getByRole('button', { name: 'High' }).click();
+    await expect(page.getByRole('button', { name: /Old lookup\. Tap to expand/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Other store\. Tap to expand/ })).toHaveCount(0);
   });
 
   test('gifts, price tracker, budget, to-dos, birthdays, backup, years, print', async ({ page }, info) => {

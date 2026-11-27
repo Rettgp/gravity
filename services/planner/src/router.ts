@@ -2,6 +2,7 @@ import {
   HttpError,
   PLANNER_COLLECTIONS,
   PLANNER_GIFT_COLLECTIONS,
+  PLANNER_NOTE_COLLECTIONS,
   PLANNER_ID_RE,
   PLANNER_MAX_IMPORT_BYTES,
   PLANNER_MAX_ITEM_BYTES,
@@ -12,7 +13,7 @@ import {
   type Db,
   type Route,
 } from '@gravity/shared/server';
-import { PriceError, checkAndSave, createHttpFetcher, fetchImage, logEmail, mergeTracker, runScheduled, type FetchPage, type PriceCtx, type SendEmail } from './prices.js';
+import { PriceError, checkAndSave, createHttpFetcher, fetchImage, fetchPrice, logEmail, mergeTracker, runScheduled, type FetchPage, type PriceCtx, type SendEmail } from './prices.js';
 import { plannerStore, type Doc } from './store.js';
 
 export const PLANNER_PREFIX = '/api/planner';
@@ -73,9 +74,10 @@ export function buildPlannerRouter({ db, table, allowlist, now = () => new Date(
   const ctx: PriceCtx = { store, allowlist, fetchPage, sendEmail, now };
   const isGiftCollection = (c: string) => (PLANNER_GIFT_COLLECTIONS as readonly string[]).includes(c);
   const ok = { ok: true };
-  /** True when a gift is hidden by someone other than `email` (surprise gifts are private to the hider). */
+  const isNoteCollection = (c: string) => (PLANNER_NOTE_COLLECTIONS as readonly string[]).includes(c);
+  /** True when a gift or note is hidden by someone other than `email` (surprise gifts and notes are private to their owner). */
   const hiddenFrom = (c: string, doc: Doc | null | undefined, email: string) =>
-    isGiftCollection(c) && !!doc?.hiddenBy && String(doc.hiddenBy).toLowerCase() !== email.toLowerCase();
+    (isGiftCollection(c) || isNoteCollection(c)) && !!doc?.hiddenBy && String(doc.hiddenBy).toLowerCase() !== email.toLowerCase();
 
   const routes: Route[] = [
     { method: 'GET', path: '/ping', handler: async () => ok },
@@ -124,6 +126,7 @@ export function buildPlannerRouter({ db, table, allowlist, now = () => new Date(
         for (const [c, items] of Object.entries(collections)) {
           collections[c] = items.filter((d) => !locked.has(plannerItemSk(c, String(d.id))));
           if (isGiftCollection(c)) for (const d of collections[c]!) if (String(d.hiddenBy ?? '').toLowerCase() !== user.email.toLowerCase()) delete d.hiddenBy;
+          if (isNoteCollection(c)) for (const d of collections[c]!) d.hiddenBy = user.email;
         }
         await store.replaceYear(y, { ...settings, year: y }, collections, user.email, locked);
         return ok;
@@ -151,6 +154,11 @@ export function buildPlannerRouter({ db, table, allowlist, now = () => new Date(
         const id = itemId(params.id!);
         if (!(await store.getSettings(y))) throw new HttpError(404, 'Year not set up yet');
         let doc: Doc = { ...jsonBody(body), id };
+        if (isNoteCollection(c)) {
+          if (hiddenFrom(c, await store.getItem(y, c, id), user.email)) throw new HttpError(404, 'Not found');
+          delete doc.hidden;
+          doc.hiddenBy = user.email;
+        }
         if (isGiftCollection(c)) {
           const stored = await store.getItem(y, c, id);
           if (hiddenFrom(c, stored, user.email)) throw new HttpError(404, 'Not found');
@@ -193,6 +201,20 @@ export function buildPlannerRouter({ db, table, allowlist, now = () => new Date(
           return { image: await fetchImage(url, fetchPage) };
         } catch (e) {
           // 503: try again on a later visit; 422: this link has no photo, don't ask again.
+          if (e instanceof PriceError) throw new HttpError(e.retryable ? 503 : 422, e.message);
+          throw e;
+        }
+      },
+    },
+    {
+      method: 'POST',
+      path: '/link-price',
+      handler: async ({ body }) => {
+        const url = jsonBody(body).url;
+        if (typeof url !== 'string' || url.length > 2000) throw new HttpError(400, 'Missing link');
+        try {
+          return { price: await fetchPrice(url, fetchPage) };
+        } catch (e) {
           if (e instanceof PriceError) throw new HttpError(e.retryable ? 503 : 422, e.message);
           throw e;
         }

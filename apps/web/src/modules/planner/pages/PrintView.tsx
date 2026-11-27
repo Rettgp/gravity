@@ -5,10 +5,11 @@ import { longDate, money, num, shortDate, time12 } from '../lib/format'
 import { GiftImage } from '../components/GiftImage'
 import { usePlanner, type Item } from '../data/PlannerContext'
 import { budgetSummary, giftCost, giftStats, hasCost, overallProgress } from '../data/derived'
-import { activeTags } from '../data/giftTags'
+import { activeTags, prioRank } from '../data/giftTags'
 import { withMealInfo } from '../data/meals'
 
-/** A gift's store link: clickable in the PDF, printed without the protocol and tracking query so it stays readable on paper. Only http(s) links become links. */
+/** A gift's store link. The text is the whole address: iOS printing drops link annotations, and PDF viewers only make
+ *  a full https:// address tappable on their own. Only http(s) links become links. */
 function printLink(link: unknown): ReactNode {
   const raw = String(link ?? '').trim()
   if (!raw) return ''
@@ -19,8 +20,7 @@ function printLink(link: unknown): ReactNode {
     return raw
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return raw
-  const shown = (url.host.replace(/^www\./, '') + url.pathname).replace(/\/$/, '')
-  return <a href={url.href}>{shown}</a>
+  return <a href={url.href}>{url.href}</a>
 }
 
 function Section({ title, show = true, children }: { title: ReactNode; show?: boolean; children: ReactNode }) {
@@ -66,7 +66,7 @@ const lines = (t?: string) =>
 function GiftExport({ gifts, buyer, title, currency }: { gifts: Item[]; buyer: string | null; title: string; currency: string }) {
   const m = (v: unknown) => money(v, currency)
   const key = (v: unknown) => String(v ?? '').trim().toLowerCase()
-  const list = gifts.filter((g) => buyer == null || key(g.buyer) === key(buyer)).sort((a, b) => String(a.recipient).localeCompare(b.recipient) || String(a.idea).localeCompare(b.idea))
+  const list = gifts.filter((g) => buyer == null || key(g.buyer) === key(buyer)).sort((a, b) => String(a.recipient).localeCompare(b.recipient) || prioRank(a) - prioRank(b) || String(a.idea).localeCompare(b.idea))
   const byRecipient = new Map<string, Item[]>()
   for (const g of list) {
     const r = String(g.recipient ?? '').trim() || 'No recipient'
@@ -95,6 +95,7 @@ function GiftExport({ gifts, buyer, title, currency }: { gifts: Item[]; buyer: s
           {gs.map((g) => {
             const rows: [string, ReactNode][] = [
               ['Cost', hasCost(g) ? m(giftCost(g)) : ''],
+              ['Priority', g.priority],
               ['Notes', g.notes],
               ['Link', printLink(g.link)],
             ]

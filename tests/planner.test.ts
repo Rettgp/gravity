@@ -11,7 +11,7 @@ describe('planner: access', () => {
     const routes = [
       ['GET', '/years'], ['GET', '/years/2026'], ['DELETE', '/years/2026'], ['PUT', '/years/2026/settings'], ['POST', '/years/2026/import'],
       ['PUT', '/years/2026/items/gifts/g1'], ['DELETE', '/years/2026/items/gifts/g1'], ['POST', '/years/2026/gifts/g1/check-price'],
-      ['POST', '/link-image'],
+      ['POST', '/link-image'], ['POST', '/link-price'],
     ] as const;
     for (const [m, p] of routes) {
       expect((await planner(null, m, p, {})).status, `${m} ${p}`).toBe(401);
@@ -70,9 +70,9 @@ describe('planner: years', () => {
     expect((await planner('mom', 'GET', '/years/2100')).status).toBe(404);
   });
 
-  it('accepts every one of the 19 collections', async () => {
+  it('accepts every one of the 21 collections', async () => {
     const { planner } = makeApp();
-    expect(PLANNER_COLLECTIONS).toHaveLength(19);
+    expect(PLANNER_COLLECTIONS).toHaveLength(21);
     await planner('mom', 'PUT', '/years/2026/settings', {});
     for (const c of PLANNER_COLLECTIONS) expect((await planner('mom', 'PUT', `/years/2026/items/${c}/x1`, { n: 1 })).status, c).toBe(200);
   });
@@ -221,5 +221,41 @@ describe('planner: hidden (surprise) gifts', () => {
     app.pages.set('https://shop.test/a', '<meta property="product:price:amount" content="50">');
     await app.checkPrices();
     expect(app.emails.map((e) => e.to)).toEqual(['mom@example.com']);
+  });
+});
+
+describe('planner: private notes', () => {
+  const setup = async () => {
+    const app = makeApp();
+    await app.planner('mom', 'PUT', '/years/2026/settings', {});
+    await app.planner('mom', 'PUT', '/years/2026/items/notes/n1', { text: 'Ring size 6', hiddenBy: 'dad@example.com' });
+    await app.planner('mom', 'PUT', '/years/2026/items/bday_notes/b1', { text: 'Party idea' });
+    return app;
+  };
+  const list = async (app: Awaited<ReturnType<typeof setup>>, who: 'mom' | 'dad') => ((await app.planner(who, 'GET', '/years/2026')).body as any).collections;
+
+  it('stamps the writer server-side and shows notes only to them', async () => {
+    const app = await setup();
+    const mine = await list(app, 'mom');
+    expect(mine.notes[0].hiddenBy).toBe('mom@example.com');
+    expect(mine.bday_notes).toHaveLength(1);
+    const theirs = await list(app, 'dad');
+    expect(theirs.notes ?? []).toEqual([]);
+    expect(theirs.bday_notes ?? []).toEqual([]);
+  });
+
+  it("can't be overwritten or deleted by someone else", async () => {
+    const app = await setup();
+    expect((await app.planner('dad', 'PUT', '/years/2026/items/notes/n1', { text: 'x' })).status).toBe(404);
+    expect((await app.planner('dad', 'DELETE', '/years/2026/items/notes/n1')).status).toBe(404);
+    expect((await list(app, 'mom')).notes[0].text).toBe('Ring size 6');
+  });
+
+  it("survives someone else's import, and imported notes become the importer's", async () => {
+    const app = await setup();
+    const res = await app.planner('dad', 'POST', '/years/2026/import', { collections: { notes: [{ id: 'n1', text: 'Clobber' }, { id: 'n2', text: 'Mine', hiddenBy: 'mom@example.com' }] } });
+    expect(res.status).toBe(200);
+    expect((await list(app, 'mom')).notes.map((n: any) => [n.id, n.text])).toEqual([['n1', 'Ring size 6']]);
+    expect((await list(app, 'dad')).notes.map((n: any) => [n.id, n.hiddenBy])).toEqual([['n2', 'dad@example.com']]);
   });
 });

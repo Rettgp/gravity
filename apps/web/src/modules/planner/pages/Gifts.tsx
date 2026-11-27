@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { Cake, EyeOff, ExternalLink, Gift, Pencil, Printer, Store, TreePine, User, X } from 'lucide-react'
+import { Cake, ChevronUp, EyeOff, ExternalLink, Gift, Pencil, Printer, Store, TreePine, User, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
@@ -11,11 +11,11 @@ import { MemberBar } from '../components/MemberBar'
 import { Sheet } from '../components/Sheet'
 import { Themed } from '../components/Themed'
 import { ApiError, usePlannerApi } from '../data/api'
-import { money } from '../lib/format'
+import { money, num } from '../lib/format'
 import { useCollection, usePlanner, type Item } from '../data/PlannerContext'
 import { FAMILY, FAMILY_NAMES, familyName, memberOf, nextBirthday, useOccasion } from '../data/family'
 import { giftCost, giftStats, hasCost } from '../data/derived'
-import { GIFT_TAGS, type GiftTag, type GiftTagKey } from '../data/giftTags'
+import { GIFT_TAGS, PRIORITIES, prioRank, type GiftTag, type GiftTagKey } from '../data/giftTags'
 import PriceTracker from './PriceTracker'
 
 const FIELDS: Field[] = [
@@ -25,6 +25,7 @@ const FIELDS: Field[] = [
   { key: 'link', label: 'Link', type: 'url', half: true, placeholder: 'https://' },
   { key: 'actual', label: 'Cost', type: 'money', half: true },
   { key: 'buyer', label: 'Buyer', half: true, placeholder: 'Who buys it, e.g. Grandma' },
+  { key: 'priority', label: 'Priority', type: 'select', options: PRIORITIES, half: true, placeholder: 'No priority' },
   { key: 'tracking', label: 'Tracking / delivery notes', half: true, placeholder: 'Optional' },
   { key: 'image', label: 'Photo link', type: 'url', placeholder: 'Filled in from the link when the store allows it' },
   { key: 'notes', label: 'Notes', type: 'textarea', rows: 2, placeholder: 'Size, colour, wish-list details…' },
@@ -62,7 +63,33 @@ function TagIcons({ gift, tags: all, size = 14 }: { gift: Item; tags: GiftTag[];
   )
 }
 
+/** Priority in the tile's corner: 1 chevron for Low, 2 for Medium, 3 for High. */
+function PriorityMark({ gift }: { gift: Item }) {
+  const n = 3 - prioRank(gift)
+  if (n < 1) return null
+  return (
+    <span className={`gt-prio ${['green', 'gold', 'red'][n - 1]}`} role="img" aria-label={`${gift.priority} priority`} title={`${gift.priority} priority`}>
+      {Array.from({ length: n }, (_, i) => <ChevronUp key={i} size={16} strokeWidth={3} />)}
+    </span>
+  )
+}
+
 const AMAZON_PHOTO = /^https:\/\/m\.media-amazon\.com\//
+
+const PRICE_EVERY = 30 * 60 * 1000
+const PRICE_KEY = 'cp.priceChecked'
+const readPriceTimes = (): Record<string, number> => {
+  try {
+    return JSON.parse(localStorage.getItem(PRICE_KEY) || '{}')
+  } catch {
+    return {}
+  }
+}
+const writePriceTime = (key: string) => {
+  // Drop stale entries so the map stays small.
+  const kept = Object.fromEntries(Object.entries(readPriceTimes()).filter(([, t]) => Date.now() - t < PRICE_EVERY))
+  localStorage.setItem(PRICE_KEY, JSON.stringify({ ...kept, [key]: Date.now() }))
+}
 
 export default function Gifts() {
   const api = usePlannerApi()
@@ -74,6 +101,8 @@ export default function Gifts() {
   const [filters, setFilters] = useState<GiftTagKey[]>([])
   const [people, setPeople] = useState<string[]>([])
   const [buyerSel, setBuyerSel] = useState<string[]>([]) // lowercased buyer names
+  const [prioSel, setPrioSel] = useState<string[]>([])
+  const togglePrio = (p: string) => setPrioSel((s) => (s.includes(p) ? s.filter((x) => x !== p) : [...s, p]))
   const toggleBuyer = (n: string) => setBuyerSel((p) => (p.includes(n.toLowerCase()) ? p.filter((x) => x !== n.toLowerCase()) : [...p, n.toLowerCase()]))
   const [openId, setOpenId] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
@@ -128,6 +157,30 @@ export default function Gifts() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [all])
+
+  // The link's price is the Cost until the gift is purchased: read once per page load (per link, so an edited link is
+  // read straight away), at most every PRICE_EVERY per device. Only a changed price is saved.
+  const priced = useRef(new Set<string>())
+  useEffect(() => {
+    const seen = readPriceTimes()
+    for (const g of all) {
+      const link = String(g.link ?? '').trim()
+      const key = `${g.id} ${link}`
+      if (!/^https?:\/\//i.test(link) || g.purchased || priced.current.has(key) || Date.now() - (seen[key] ?? 0) < PRICE_EVERY) continue
+      priced.current.add(key)
+      queue.current = queue.current.then(() =>
+        api
+          .post<{ price: number }>('/link-price', { url: link })
+          .then(({ price }) => {
+            writePriceTime(key)
+            const cur = latest.current.find((x) => x.id === g.id)
+            if (cur && !cur.purchased && String(cur.link ?? '').trim() === link && price > 0 && (String(cur.actual ?? '').trim() === '' || num(cur.actual) !== price)) return save({ ...cur, actual: price, budget: '' })
+          }, (e) => e instanceof ApiError && e.status === 422 && writePriceTime(key)) // 422: no readable price; anything else: try on the next load
+          .catch(() => {}),
+      )
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const items = useMemo(
     () =>
@@ -163,8 +216,9 @@ export default function Gifts() {
       items
         .filter((g) => !q || `${g.recipient} ${g.idea} ${g.store ?? ''} ${g.buyer ?? ''} ${g.notes ?? ''}`.toLowerCase().includes(q.toLowerCase()))
         .filter((g) => filters.every((f) => g[f]))
-        .sort((a, b) => String(a.recipient).localeCompare(b.recipient) || String(a.idea).localeCompare(b.idea)),
-    [items, q, filters],
+        .filter((g) => !prioSel.length || prioSel.includes(g.priority))
+        .sort((a, b) => String(a.recipient).localeCompare(b.recipient) || prioRank(a) - prioRank(b) || String(a.idea).localeCompare(b.idea)),
+    [items, q, filters, prioSel],
   )
 
   useEffect(() => {
@@ -250,6 +304,23 @@ export default function Gifts() {
           </div>
         </div>
       )}
+      {all.some((g) => PRIORITIES.includes(g.priority)) && (
+        <div className="tag-filter no-print" role="group" aria-label="Filter by priority">
+          <span className="eyebrow">Priority</span>
+          <div className="tag-filter-chips">
+            {PRIORITIES.map((p) => (
+              <button key={p} type="button" className={`chip ${prioSel.includes(p) ? 'on' : ''}`} aria-pressed={prioSel.includes(p)} onClick={() => togglePrio(p)}>
+                {p}
+              </button>
+            ))}
+            {prioSel.length > 0 && (
+              <button type="button" className="subtle-link" onClick={() => setPrioSel([])}>
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <div className="tag-filter no-print" role="group" aria-label="Filter by tags">
         <span className="eyebrow">Filter</span>
         <div className="tag-filter-chips">
@@ -283,6 +354,7 @@ export default function Gifts() {
               aria-label={`${g.recipient}: ${g.idea}. Tap to expand`}
             >
               <GiftImage className="gt-img" src={g.image} lazy />
+              <PriorityMark gift={g} />
               <span className="gt-recipient">
                 {g.recipient}
                 {!!g.hiddenBy && <EyeOff size={12} aria-label="Hidden from others" style={{ marginLeft: 4, verticalAlign: -1 }} />}
@@ -322,6 +394,12 @@ export default function Gifts() {
                     <span className="eyebrow">Cost</span>
                     <b>{hasCost(open) ? money(giftCost(open), currency) : '—'}</b>
                   </div>
+                  {PRIORITIES.includes(open.priority) && (
+                    <div>
+                      <span className="eyebrow">Priority</span>
+                      <b>{open.priority}</b>
+                    </div>
+                  )}
                 </div>
                 <div className="lc-chips" style={{ marginTop: 0 }}>
                   {tags.map((t) => (

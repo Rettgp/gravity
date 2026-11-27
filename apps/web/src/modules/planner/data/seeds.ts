@@ -44,7 +44,7 @@ export function seedCollections(year: number): YearData['collections'] {
   }
 }
 
-export type CarryKey = 'budget_categories' | 'recipes' | 'traditions' | 'cards' | 'decorations' | 'bucket_list'
+export type CarryKey = 'budget_categories' | 'recipes' | 'traditions' | 'cards' | 'decorations' | 'bucket_list' | 'notes'
 
 export const CARRY_OPTIONS: { key: CarryKey; label: string; hint: string }[] = [
   { key: 'budget_categories', label: 'Budget categories', hint: 'Names, links and planned amounts' },
@@ -53,6 +53,7 @@ export const CARRY_OPTIONS: { key: CarryKey; label: string; hint: string }[] = [
   { key: 'cards', label: 'Christmas card list', hint: 'Sent & reply statuses reset' },
   { key: 'decorations', label: 'Decorations you own', hint: 'Marked as not yet set up' },
   { key: 'bucket_list', label: 'Bucket list', hint: 'Unchecked for the new season' },
+  { key: 'notes', label: 'Your notes', hint: 'Christmas and birthday notes (only yours)' },
 ]
 
 /** Copy selected collections from a previous year, resetting seasonal statuses. */
@@ -68,6 +69,10 @@ export function carryOver(prev: YearData['collections'], keys: CarryKey[]): Year
         .filter((i) => i.status === 'Own' || i.status === 'Bought')
         .map((i) => fresh(i, { status: 'Own', setUp: false, cost: '' }))
     else if (key === 'bucket_list') out.bucket_list = items.map((i) => fresh(i, { done: false }))
+    else if (key === 'notes') {
+      out.notes = items.map((i) => fresh(i))
+      out.bday_notes = (prev.bday_notes ?? []).map((i) => fresh(i))
+    }
     else out[key] = items.map((i) => fresh(i))
   }
   return out

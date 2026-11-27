@@ -20,6 +20,7 @@ const Traditions = lazy(() => import('./pages/Traditions'))
 const Travel = lazy(() => import('./pages/Travel'))
 const YesDay = lazy(() => import('./pages/YesDay'))
 const PrintView = lazy(() => import('./pages/PrintView'))
+const Notes = lazy(() => import('./pages/Notes'))
 
 /** Christmas + Birthday planner, mounted at /app/planner/*. */
 export default function PlannerModule() {
@@ -44,6 +45,7 @@ export default function PlannerModule() {
                   <Route path="meals" element={<Meals />} />
                   <Route path="traditions" element={<Traditions />} />
                   <Route path="travel" element={<Travel />} />
+                  <Route path="notes" element={<Notes />} />
                   <Route path="print" element={<PrintView />} />
                 </Route>
                 <Route path="birthday">
@@ -52,6 +54,7 @@ export default function PlannerModule() {
                   <Route path="gifts" element={<Gifts />} />
                   <Route path="decorations" element={<Decorations />} />
                   <Route path="yes-day" element={<YesDay />} />
+                  <Route path="notes" element={<Notes />} />
                 </Route>
               </Route>
               <Route path="*" element={<Navigate to="/app/planner" replace />} />

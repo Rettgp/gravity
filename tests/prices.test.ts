@@ -284,6 +284,17 @@ describe('prices: gift routes', () => {
     app.pages.set('https://shop.com/none', '<html></html>');
     expect(((await app.planner('mom', 'POST', '/link-image', { url: 'https://shop.com/none' })).body as any).image).toBeNull();
   });
+
+  it('link-price: 401, 400, 422 with no price, and the price', async () => {
+    const { app } = await year();
+    expect((await app.planner(null, 'POST', '/link-price', { url: A })).status).toBe(401);
+    expect((await app.planner('stranger', 'POST', '/link-price', { url: A })).status).toBe(403);
+    expect((await app.planner('mom', 'POST', '/link-price', { url: 5 })).body).toEqual({ error: 'Missing link' });
+    app.pages.set('https://shop.com/none', '<html></html>');
+    expect((await app.planner('mom', 'POST', '/link-price', { url: 'https://shop.com/none' })).status).toBe(422);
+    app.pages.set('https://shop.com/p', '<meta property="product:price:amount" content="42.99">');
+    expect(await app.planner('mom', 'POST', '/link-price', { url: 'https://shop.com/p' })).toEqual({ status: 200, body: { price: 42.99 } });
+  });
 });
 
 describe('prices: scheduled check and alerts', () => {

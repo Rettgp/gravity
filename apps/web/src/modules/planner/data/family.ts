@@ -24,7 +24,7 @@ export const memberOf = (i: Item) => familyName(i.member ?? i.recipient)
 
 export const MEMBER_FIELD: Field = { key: 'member', label: 'Family member', type: 'select', options: FAMILY_NAMES, placeholder: 'Whole family', half: true }
 
-type Shared = 'budget_categories' | 'expenses' | 'gifts' | 'decorations'
+type Shared = 'budget_categories' | 'expenses' | 'gifts' | 'decorations' | 'notes'
 
 /** Birthday pages live under /app/planner/birthday and keep their items in bday_* collections. */
 export function useOccasion() {

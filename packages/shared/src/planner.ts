@@ -10,10 +10,12 @@ export const PLANNER_MAX_YEAR = 2100;
 export const PLANNER_COLLECTIONS = [
   'todos', 'budget_categories', 'expenses', 'gifts', 'cards', 'decorations', 'shopping',
   'meals', 'groceries', 'recipes', 'traditions', 'bucket_list', 'trips', 'packing',
-  'bday_budget_categories', 'bday_expenses', 'bday_gifts', 'bday_decorations', 'bday_yes_day',
+  'bday_budget_categories', 'bday_expenses', 'bday_gifts', 'bday_decorations', 'bday_yes_day', 'notes', 'bday_notes',
 ] as const;
 export type PlannerCollection = (typeof PLANNER_COLLECTIONS)[number];
 export const PLANNER_GIFT_COLLECTIONS = ['gifts', 'bday_gifts'] as const;
+/** Always private: the server stamps each note with its writer (hiddenBy), and only they ever see it. */
+export const PLANNER_NOTE_COLLECTIONS = ['notes', 'bday_notes'] as const;
 
 // Feedback moved to the core service. Old rows lived at HH#main / F#<id> and are migrated by the migration script.
 
