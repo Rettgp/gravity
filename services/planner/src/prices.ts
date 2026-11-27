@@ -151,7 +151,8 @@ export function createHttpFetcher({ lookup = defaultLookup, fetchImpl = fetch }:
 const AMAZON_HOST = /(?:^|\.)(amazon\.[a-z.]+)$/;
 const AMAZON_SHORT = /(?:^|\.)(?:amzn\.to|a\.co|amzn\.com)$/;
 const ASIN = /\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})/;
-const AMAZON_PRICE = /apex-pricetopay-value[^>]*>\s*<span class="a-offscreen">([^<]*)<|twister-plus-price-data-price" value="([\d.,]+)"/;
+// The price block must hold a digit: some pages carry a blank first block (B099R6KGX9) before the real one.
+const AMAZON_PRICE = /apex-pricetopay-value[^>]*>\s*<span class="a-offscreen">([^<]*\d[^<]*)<|twister-plus-price-data-price" value="([\d.,]+)"/;
 
 const hostOf = (url: string) => {
   try {

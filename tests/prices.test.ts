@@ -410,6 +410,10 @@ describe('prices: Amazon', () => {
   it('reads the price markup', () => {
     expect(amazonPrice(AMAZON_PAGE)).toBe(1079.99);
     expect(amazonPrice('<input id="twister-plus-price-data-price" value="19.5" />')).toBe(19.5);
+    // A blank price block before the real one (seen on B099R6KGX9) is skipped.
+    const blankFirst = '<span class="a-price apex-pricetopay-value" data-a-size="xl"><span class="a-offscreen"> </span></span>'
+      + '<span class="a-price apex-pricetopay-value" data-a-size="xl"><span class="a-offscreen">$103.60</span></span>';
+    expect(amazonPrice(blankFirst)).toBe(103.6);
     expect(amazonPrice("<span class='a-offscreen'>$5.00</span> recommended item")).toBeNull();
   });
 
