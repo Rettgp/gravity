@@ -10,6 +10,7 @@ import {
   compareToUsual,
   num,
   parseHrv,
+  parseMeditation,
   parseRestingHr,
   parseSkinTemp,
   parseSleep,
@@ -92,6 +93,23 @@ describe('health parsing (recorded Google responses)', () => {
       offset,
     );
     expect(Object.fromEntries(days)).toEqual({ '2026-11-01': { workoutMinutes: 1 }, '2026-11-02': { workoutMinutes: 1 }, '2026-11-03': { workoutMinutes: 0 } });
+  });
+
+  it('meditation: only Meditation workouts, without pauses, on the local day, overlaps counted once', () => {
+    const ex = (startTime: string, endTime: string, extra = {}) => ({
+      exercise: { interval: { startTime, endTime, startUtcOffset: '-21600s', endUtcOffset: '-21600s' }, exerciseType: 'MEDITATE', ...extra },
+    });
+    const days = parseMeditation({
+      dataPoints: [
+        ex('2026-12-02T03:00:00Z', '2026-12-02T03:20:00Z', { activeDuration: '900s' }), // 9pm on Dec 1 locally, 5 min paused
+        ex('2026-12-02T03:05:00Z', '2026-12-02T03:15:00Z'), // the same sitting from a second app
+        ex('2026-12-02T15:00:00Z', '2026-12-02T15:10:30Z'),
+        ex('2026-12-02T18:00:00Z', '2026-12-02T18:05:00Z'),
+        ex('2026-12-02T20:00:00Z', '2026-12-02T21:00:00Z', { exerciseType: 'YOGA' }),
+        ex('', ''),
+      ],
+    });
+    expect(Object.fromEntries(days)).toEqual({ '2026-12-01': { mindfulMinutes: 15 }, '2026-12-02': { mindfulMinutes: 15.5 } });
   });
 
   it('resting heart rate, HRV, SpO2 and skin temperature (with NaN baseline)', () => {
@@ -402,7 +420,7 @@ describe('health: Google client configuration', () => {
 
 describe('health: family challenge', () => {
   const board = (who: Who | null, month?: string) => app.health(who, 'GET', '/leaderboard', undefined, month ? { month } : {});
-  const total = (d: HealthDay[], month: string, key: 'steps' | 'workoutMinutes' = 'steps') => d.filter((x) => x.date.startsWith(month)).reduce((s, x) => s + (x[key] ?? 0), 0);
+  const total = (d: HealthDay[], month: string, key: 'steps' | 'workoutMinutes' | 'mindfulMinutes' = 'steps') => d.filter((x) => x.date.startsWith(month)).reduce((s, x) => s + (x[key] ?? 0), 0);
 
   it("ranks connected family members by this month's steps and lists who has not joined", async () => {
     await connect('mom', momPid);
@@ -435,6 +453,31 @@ describe('health: family challenge', () => {
     const mine = total((await days('mom', momPid, { from: '2026-11-01', to: '2026-11-30' })).body as HealthDay[], '2026-11', 'workoutMinutes');
     expect(mine).toBeGreaterThan(0);
     expect(b.entries[0]!.total).toBe(mine);
+  });
+
+  it('the December Wellness Challenge ranks mindful minutes', async () => {
+    app.setNow('2026-12-05T12:00:00Z');
+    await connect('mom', momPid);
+    await syncUntilDone('mom', momPid);
+    const b = (await board('mom')).body as Leaderboard;
+    expect([b.month, b.name, b.metric]).toEqual(['2026-12', 'December Wellness Challenge', 'mindfulMinutes']);
+    const mine = total((await days('mom', momPid, { from: '2026-12-01', to: '2026-12-31' })).body as HealthDay[], '2026-12', 'mindfulMinutes');
+    expect(mine).toBeGreaterThan(0);
+    expect(b.entries[0]!.total).toBe(mine);
+  });
+
+  it('a deleted meditation goes back to 0, unless the listing failed', async () => {
+    const { RealGoogle } = await import('../services/health/src/google');
+    const fetchWith = async (exerciseStatus: number) => {
+      const http = async (url: unknown) =>
+        String(url).includes('/exercise/')
+          ? new Response('{}', { status: exerciseStatus })
+          : Response.json(String(url).includes('/steps/') ? { rollupDataPoints: [{ civilStartTime: { date: { year: 2026, month: 12, day: 1 } }, steps: { countSum: '5' } }] } : {});
+      const g = new RealGoogle({ clientId: 'x', clientSecret: async () => 's', fetch: http as typeof fetch });
+      return (await g.fetchDays('t', '2026-12-01', '2026-12-02')).days.get('2026-12-01');
+    };
+    expect(await fetchWith(200)).toEqual({ steps: 5, mindfulMinutes: 0 });
+    expect(await fetchWith(500)).toEqual({ steps: 5 });
   });
 
   it('remembers a finished challenge once late syncs are in, even after someone disconnects', async () => {

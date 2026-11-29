@@ -1,9 +1,11 @@
 import {
   addDays,
+  exerciseDate,
   mergeDays,
   offsetMs,
   parseBreathing,
   parseHrv,
+  parseMeditation,
   parseRestingHr,
   parseSkinTemp,
   parseSleep,
@@ -229,10 +231,13 @@ export class RealGoogle implements GoogleHealth {
       task('blood oxygen', () => this.list(access, 'daily-oxygen-saturation', 1000, from, parseSpo2, daily('dailyOxygenSaturation'))),
       task('skin temperature', () => this.list(access, 'daily-sleep-temperature-derivations', 1000, from, parseSkinTemp, daily('dailySleepTemperatureDerivations'))),
       task('workout minutes', () => this.workoutMinutes(access, from, to)),
+      task('meditation', () => this.list(access, 'exercise', 25, from, parseMeditation, exerciseDate)),
       task('breathing rate', () => this.list(access, 'daily-respiratory-rate', 1000, from, parseBreathing, daily('dailyRespiratoryRate'))),
     ]);
     const days: DayMap = new Map();
     for (const r of results) mergeDays(days, r);
+    // Days are merged into what is stored, so a deleted session only disappears if its day is written as 0.
+    if (!errors.some((e) => e.startsWith('meditation:'))) for (const [date, m] of days) days.set(date, { mindfulMinutes: 0, ...m });
     return { days: withinRange(days, from, to), errors, attempted: results.length };
   }
 }

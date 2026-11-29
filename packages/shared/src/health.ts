@@ -27,6 +27,8 @@ export interface HealthMetrics {
   wakeTime?: string;
   /** Minutes whose average heart rate was above WORKOUT_BPM. */
   workoutMinutes?: number;
+  /** Minutes logged as a Meditation workout. */
+  mindfulMinutes?: number;
 }
 export type HealthMetricKey = keyof HealthMetrics;
 export type HealthDay = HealthMetrics & { date: string };
@@ -132,7 +134,7 @@ interface SleepSession {
   periodMinutes: number;
 }
 
-/** A Google UTC offset ("-21600s") in ms; 0 when missing. */
+/** A Google duration or UTC offset ("-21600s") in ms; 0 when missing. */
 export const offsetMs = (s: unknown) => (num(String(s ?? '').replace(/s$/, '')) ?? 0) * 1000;
 const localIso = (utcMs: number, offset: number) => new Date(utcMs + offset).toISOString();
 
@@ -220,6 +222,33 @@ export function parseWorkoutMinutes(points: Record<string, any>[], offset: numbe
   return out;
 }
 
+/** An exercise record's UTC start/end and the local day it started on. */
+function exerciseSpan(p: Record<string, any>) {
+  const i = p.exercise?.interval;
+  const start = Date.parse(i?.startTime ?? '');
+  const end = Date.parse(i?.endTime ?? '');
+  if (Number.isNaN(start) || Number.isNaN(end) || end <= start) return undefined;
+  return { start, end, date: localIso(start, offsetMs(i.startUtcOffset)).slice(0, 10) };
+}
+
+/** The local calendar day an exercise record belongs to (used to decide when paging can stop early). */
+export const exerciseDate = (p: Record<string, unknown>) => exerciseSpan(p)?.date;
+
+/** Meditation workouts -> minutes per local day, pauses excluded. Overlapping sessions (two apps, one sitting) count once: the longer wins. */
+export function parseMeditation(json: unknown): DayMap {
+  const sessions = ((json as Points)?.dataPoints ?? []).flatMap((p: Record<string, any>) => {
+    const span = p.exercise?.exerciseType === 'MEDITATE' ? exerciseSpan(p) : undefined;
+    return span ? [{ ...span, ms: offsetMs(p.exercise.activeDuration) || span.end - span.start }] : [];
+  });
+  const kept: typeof sessions = [];
+  for (const s of sessions.sort((a, b) => b.ms - a.ms)) {
+    if (!kept.some((k) => s.start < k.end && k.start < s.end)) kept.push(s);
+  }
+  const ms = new Map<string, number>();
+  for (const s of kept) ms.set(s.date, (ms.get(s.date) ?? 0) + s.ms);
+  return new Map([...ms].map(([date, v]) => [date, { mindfulMinutes: round(v / 60000) }]));
+}
+
 /** Merge `from` into `into`, newer values winning per field. */
 export function mergeDays(into: DayMap, from: DayMap): DayMap {
   for (const [date, m] of from) into.set(date, { ...into.get(date), ...m });
@@ -272,7 +301,7 @@ export function seriesFor(days: HealthDay[], key: HealthMetricKey, from: string,
 // Health data is private to its owner, with one deliberate exception: each person's monthly total for the month's
 // challenge metric is shown to the rest of the (allowlisted) family. Nothing else about a person's health leaves their profile.
 
-export type ChallengeMetric = 'steps' | 'workoutMinutes';
+export type ChallengeMetric = 'steps' | 'workoutMinutes' | 'mindfulMinutes';
 export interface Challenge {
   /** YYYY-MM */
   month: string;
@@ -288,6 +317,13 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 export const CHALLENGES: Challenge[] = [
   { month: '2026-10', name: 'Walktober', metric: 'steps', unit: 'steps', rule: 'Most steps in October.' },
   { month: '2026-11', name: 'Novemburn', metric: 'workoutMinutes', unit: 'workout minutes', rule: `Most minutes with heart rate above ${WORKOUT_BPM} bpm.` },
+  {
+    month: '2026-12',
+    name: 'December Wellness Challenge',
+    metric: 'mindfulMinutes',
+    unit: 'mindful minutes',
+    rule: 'Most minutes of meditation, journaling, gratitude, deep breathing, prayer or quiet reflection, logged as a Meditation workout in Fitbit or Google Health.',
+  },
 ];
 
 /** Any month without a named challenge is a plain steps challenge. */

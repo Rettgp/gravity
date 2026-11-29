@@ -33,6 +33,7 @@ export function fakeDay(date: string): HealthMetrics {
     bedtime: clock(bed),
     wakeTime: clock(wake),
     workoutMinutes: Math.round(between(date, 'workout', 0, 60)),
+    mindfulMinutes: Math.round(between(date, 'mindful', 0, 30)),
   };
 }
 
@@ -67,6 +68,6 @@ export class FakeGoogle implements GoogleHealth {
   async fetchDays(_access: string, from: string, to: string): Promise<FetchResult> {
     const days: DayMap = new Map();
     for (let d = from; d < to; d = addDays(d, 1)) days.set(d, fakeDay(d));
-    return { days, errors: this.errors, attempted: 8 };
+    return { days, errors: this.errors, attempted: 9 };
   }
 }
