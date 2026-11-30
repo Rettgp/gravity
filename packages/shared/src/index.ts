@@ -8,4 +8,5 @@ export * from './schemas.js';
 export * from './meals.js';
 export * from './planner.js';
 export * from './trips.js';
+export * from './cleaning.js';
 export * from './feedback.js';

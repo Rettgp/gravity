@@ -1,12 +1,12 @@
 import {
-  BookOpen, CalendarDays, CalendarHeart, ChefHat, Circle, Gift, HeartPulse, House, LayoutDashboard, ListChecks, Luggage, Mail, MapPin, NotebookPen, PartyPopper, PiggyBank, Pill,
+  BookOpen, BrushCleaning, CalendarDays, CalendarHeart, ChefHat, Circle, Gift, HeartPulse, House, LayoutDashboard, ListChecks, Luggage, Mail, MapPin, NotebookPen, PartyPopper, PiggyBank, Pill,
   Settings2, ShoppingCart, Sparkles, TreePine, Users, Utensils, type LucideIcon,
 } from 'lucide-react';
 import { MODULES, type ModuleManifest } from '../../modules/registry';
 
 /** Registry icon names (the legacy Icon set) mapped to lucide for the shell. */
 const ICONS: Record<string, LucideIcon> = {
-  home: House, book: BookOpen, bowl: Utensils, heart: HeartPulse, spark: Sparkles, calendar: CalendarDays, users: Users, pill: Pill, check: ListChecks,
+  home: House, book: BookOpen, broom: BrushCleaning, bowl: Utensils, heart: HeartPulse, spark: Sparkles, calendar: CalendarDays, users: Users, pill: Pill, check: ListChecks,
   dashboard: LayoutDashboard, setup: Settings2, budget: PiggyBank, gift: Gift, mail: Mail, tree: TreePine, cart: ShoppingCart, chef: ChefHat,
   luggage: Luggage, party: PartyPopper, yes: CalendarHeart, pin: MapPin, note: NotebookPen,
 };

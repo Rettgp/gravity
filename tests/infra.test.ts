@@ -114,13 +114,13 @@ describe('infra: nobody but the family', () => {
 
   it('never deletes family data with the stack, and stays pay-per-request', () => {
     const tables = t.findResources('AWS::DynamoDB::Table');
-    expect(Object.keys(tables)).toHaveLength(6);
+    expect(Object.keys(tables)).toHaveLength(7);
     for (const r of Object.values(tables) as any[]) {
       expect(r.DeletionPolicy).toBe('Retain');
       expect(r.Properties.BillingMode).toBe('PAY_PER_REQUEST');
       expect(r.Properties.PointInTimeRecoverySpecification.PointInTimeRecoveryEnabled).toBe(true);
     }
-    expect(Object.values(tables).map((r: any) => r.Properties.TableName).sort()).toEqual(['gravity-core', 'gravity-health', 'gravity-journal', 'gravity-meals', 'gravity-planner', 'gravity-trips']);
+    expect(Object.values(tables).map((r: any) => r.Properties.TableName).sort()).toEqual(['gravity-cleaning', 'gravity-core', 'gravity-health', 'gravity-journal', 'gravity-meals', 'gravity-planner', 'gravity-trips']);
   });
 
   it('runs cheap arm64 Node 22 Lambdas and nothing that bills by the hour', () => {
@@ -147,10 +147,10 @@ describe('infra: nobody but the family', () => {
     t.resourceCountIs('AWS::Events::Rule', 2); // health sync + planner price check
   });
 
-  it('routes the planner and trips services behind the JWT authorizer', () => {
+  it('routes the planner, trips and cleaning services behind the JWT authorizer', () => {
     const routes = Object.values(t.findResources('AWS::ApiGatewayV2::Route')).map((r: any) => r.Properties);
     // The bare prefix needs its own route: {proxy+} never matches GET/POST /api/trips.
-    for (const key of ['ANY /api/planner/{proxy+}', 'ANY /api/trips/{proxy+}', 'ANY /api/planner', 'ANY /api/trips']) {
+    for (const key of ['ANY /api/cleaning/{proxy+}', 'ANY /api/planner/{proxy+}', 'ANY /api/trips/{proxy+}', 'ANY /api/planner', 'ANY /api/trips']) {
       const r = routes.find((x: any) => x.RouteKey === key);
       expect(r, key).toBeDefined();
       expect(r.AuthorizationType).toBe('JWT');

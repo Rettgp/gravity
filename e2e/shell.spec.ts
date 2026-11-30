@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { expectNoOverflow, goTo, signIn } from './helpers';
 
-const ROUTES = ['/app', '/app/journal', '/app/meals', '/app/health', '/app/profiles', '/app/planner', '/app/trips'];
+const ROUTES = ['/app', '/app/journal', '/app/cleaning', '/app/meals', '/app/health', '/app/profiles', '/app/planner', '/app/trips'];
 type Dest = [string, RegExp];
 
 test('desktop: the sidebar reaches every destination', async ({ page }, info) => {
@@ -9,7 +9,7 @@ test('desktop: the sidebar reaches every destination', async ({ page }, info) =>
   await signIn(page, 'mom');
   const side = page.getByRole('navigation', { name: 'Primary' });
   const dests: Dest[] = [
-    ['Journal', /\/app\/journal$/], ['Meals', /\/app\/meals(\?|$)/], ['Health', /\/app\/health$/], ['Planner', /\/app\/planner$/],
+    ['Journal', /\/app\/journal$/], ['Cleaning', /\/app\/cleaning$/], ['Meals', /\/app\/meals(\?|$)/], ['Health', /\/app\/health$/], ['Planner', /\/app\/planner$/],
     ['Trips', /\/app\/trips$/], ['Family', /\/app\/profiles$/], ['Home', /\/app$/],
   ];
   for (const [name, url] of dests) {
@@ -53,7 +53,7 @@ test('mobile: Menu slides the sidebar in, picking a page closes it, Escape hands
   expect((await menu.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
   await menu.click();
-  for (const m of ['Home', 'Journal', 'Health', 'Meals', 'Planner', 'Trips', 'Medicine', 'Family']) {
+  for (const m of ['Home', 'Journal', 'Cleaning', 'Health', 'Meals', 'Planner', 'Trips', 'Medicine', 'Family']) {
     await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('link', { name: m, exact: true })).toBeVisible();
   }
   await side.getByRole('link', { name: 'Meals', exact: true }).click();

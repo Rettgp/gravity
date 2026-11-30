@@ -5,7 +5,7 @@ Private family dashboard. npm workspaces, TypeScript everywhere.
 - `apps/web`: React 19 + Vite + Tailwind v4 (dev port 5174)
 - `services/<name>`: one Lambda + one DynamoDB table per microservice, routed at `/api/<name>/*`
 - `packages/shared`: zod schemas and auth/allowlist middleware used by web and services
-- Services: `core` (profiles, app-wide feedback), `journal`, `health`, `meals`, `planner` (Christmas/Birthday planner + daily gift price check), `trips` (multi-trip planner, sections with `rev` conflict checks).
+- Services: `core` (profiles, app-wide feedback), `journal`, `cleaning`, `health`, `meals`, `planner` (Christmas/Birthday planner + daily gift price check), `trips` (multi-trip planner, sections with `rev` conflict checks).
 - Web modules register in `apps/web/src/modules/registry.ts`; the sidebar, tab bar, More sheet and the feedback area list all derive from it. `sections` nest under a module in the sidebar; `ownNav` hides the shell's phone sub-nav.
 - `infra`: CDK app, region us-east-2. Cost target is well under $1/month (budget alert at $5 on the `app=gravity` tag), so no WAF, NAT, Secrets Manager or provisioned capacity.
 - UI rules (owner-set): glass everywhere (translucent `--glass-bg`/`--glass-bg-2` over `--field`, never opaque surface fills); selected = `.is-selected`/`--sel-bg` pill, never a coloured outline; icon-only buttons are bare `.icon-btn`; horizontal scrollers carry `data-carousel` for edge fades; mobile-first at 375px; light and dark.

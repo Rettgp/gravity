@@ -52,6 +52,12 @@ button.chip:hover { border-color: var(--glass-highlight); }
   border: 1px solid var(--glass-border); background: var(--glass-bg-2); color: var(--text);
 }
 .input::placeholder { color: var(--muted); }
+/* The browser's own arrow ignores padding and hugs the edge, so draw one. !important: modules reset `background` on .input. */
+select.input {
+  -webkit-appearance: none; appearance: none; padding-right: 40px; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a8a9e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important; background-position: right 14px center !important; background-size: 18px !important;
+}
 textarea.input { min-height: 88px; resize: vertical; }
 label.field { display: grid; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 500; }
 /* iOS Safari sizes date and time fields to their own content and lets them spill out of their column; make them fill it like any input. */

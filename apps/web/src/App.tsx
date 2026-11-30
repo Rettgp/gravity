@@ -13,6 +13,7 @@ import { MealsPage } from './pages/MealsPage';
 import { Login } from './pages/Login';
 import { Profiles } from './pages/Profiles';
 
+const Cleaning = lazy(() => import('./modules/cleaning'));
 const Planner = lazy(() => import('./modules/planner'));
 const Trips = lazy(() => import('./modules/trips'));
 const Landing = lazy(() => import('./pages/Landing').then((m) => ({ default: m.Landing })));
@@ -73,6 +74,7 @@ export function App() {
         <Route path="/app" element={<Protected />}>
           <Route index element={<Dashboard />} />
           <Route path="journal" element={<JournalPage />} />
+          <Route path="cleaning" element={<Cleaning />} />
           <Route path="health" element={<HealthPage />} />
           <Route path="meals" element={<MealsPage />} />
           <Route path="planner/*" element={<Planner />} />

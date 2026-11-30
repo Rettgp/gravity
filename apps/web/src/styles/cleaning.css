@@ -1,0 +1,102 @@
+/* Cleaning: --tone carries a task's state (old = red, soon = amber, fresh = green) through its whole card. */
+:is(.cl-row, .cl-stats > *).old { --tone: var(--unwell); }
+:is(.cl-row, .cl-stats > *).soon { --tone: color-mix(in oklab, var(--amber) 72%, var(--text)); }
+:is(.cl-row, .cl-stats > *):is(.fresh, .done) { --tone: var(--well); }
+
+/* The counts double as the status filter. */
+.cl-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cl-stats > button {
+  display: flex; flex-wrap: wrap; place-content: center; align-items: center; gap: 2px 8px; min-height: 76px; padding: 12px 6px; color: var(--tone);
+  background: color-mix(in oklab, var(--tone) 18%, var(--glass-bg)); transition: transform 0.15s var(--ease-out), background 0.2s;
+}
+.cl-stats b { font-family: var(--font-display); font-size: 26px; line-height: 1.1; }
+.cl-stats span { flex: 0 0 100%; text-align: center; font-size: 13px; font-weight: 500; color: var(--text); }
+.cl-stats > button:active { transform: scale(0.97); }
+.cl-stats > [aria-pressed='true'] { background: color-mix(in oklab, var(--tone) 22%, var(--sel-bg)); box-shadow: var(--sel-shadow); border-color: transparent; }
+.cl-stats > [aria-pressed='true'] span { font-weight: 700; }
+.cl-stats:has([aria-pressed='true']) > [aria-pressed='false'] { opacity: 0.55; }
+.cl-old-title { color: var(--unwell); }
+
+.cl-group { display: flex; align-items: center; justify-content: space-between; gap: 10px; overflow-wrap: anywhere; }
+.cl-n { flex: none; font-family: var(--font-ui); font-size: 13px; font-weight: 600; color: var(--muted); }
+.cl-due { flex: none; padding: 2px 10px; border-radius: 999px; font-family: var(--font-ui); font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--unwell); background: color-mix(in oklab, var(--unwell) 18%, transparent); }
+
+/* Phones: the title on its own line, then the category and Add. */
+.cl-add { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
+.cl-add > [aria-label='Task title'] { flex: 3 1 280px; width: auto; }
+.cl-add > :is(select, [aria-label^='New category']) { flex: 1 1 170px; width: auto; min-width: 0; }
+.cl-pick { display: grid; gap: 6px; }
+.cl-pick > .muted { font-size: 13px; font-weight: 500; }
+
+/* Sits right on top of the list: category chips on the left, grouping on the right (stacked and full width on phones). */
+.cl-bar { display: flex; align-items: center; gap: 12px; }
+.cl-cats { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.cl-cats::-webkit-scrollbar { display: none; }
+.cl-cats .chip { flex: none; box-shadow: none; min-height: 44px; font-weight: 500; }
+.cl-bar .segmented { flex: none; margin-left: auto; }
+.cl-none { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 640px) {
+  .cl-bar { flex-direction: column; align-items: stretch; }
+  .cl-cats { flex: none; }
+  .cl-bar .segmented { display: flex; margin: 0; }
+  .cl-bar .segmented > button { flex: 1; justify-content: center; }
+}
+
+.cl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+/* clip, not hidden: focusing an off-screen action must not scroll the row sideways. */
+.cl-row { --fill: color-mix(in oklab, var(--tone) 7%, var(--glass-bg)); overflow: clip; border-radius: var(--radius-card); }
+.cl-row.old { --fill: color-mix(in oklab, var(--tone) 24%, var(--glass-bg)); }
+.cl-track { position: relative; }
+.cl-face {
+  display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 12px 14px; border-radius: var(--radius-card);
+  border: 1px solid var(--glass-border); background: var(--fill); box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+.cl-icon {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px;
+  color: var(--tone); background: color-mix(in oklab, var(--tone) 18%, transparent);
+}
+.cl-text { flex: 1; min-width: 0; }
+.cl-text h3 { font-size: 16px; overflow-wrap: anywhere; }
+.cl-text p { font-size: 13px; color: color-mix(in oklab, var(--muted) 70%, var(--text)); }
+.cl-text p { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.cl-pill {
+  flex: none; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  color: color-mix(in oklab, var(--tone) 78%, var(--text)); background: color-mix(in oklab, var(--tone) 18%, transparent);
+}
+
+/* Trays ride along on either side of the card, clipped by the row until a swipe brings them in. */
+.cl-lead, .cl-trail { position: absolute; top: 0; bottom: 0; display: flex; gap: 8px; }
+.cl-lead { right: 100%; width: 148px; padding-right: 8px; }
+.cl-trail { left: 100%; width: 168px; padding-left: 8px; }
+.cl-act {
+  flex: 1; display: grid; place-content: center; justify-items: center; gap: 4px; min-height: 44px; padding: 0 8px;
+  border: 0; border-radius: var(--radius-card); color: #fff; font-size: 13px; font-weight: 600;
+}
+.cl-act.done { background: #1f78a8; }
+.cl-act.edit { background: #bd560a; }
+.cl-act.del { background: #c9302d; }
+.cl-act:focus-visible { outline-offset: -4px; outline-color: #fff; }
+.cl-cat { display: block; font-size: 12px; font-weight: 600; color: var(--accent); overflow-wrap: anywhere; }
+.cl-hint { font-size: 13px; text-align: center; }
+.cl-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Mouse: no swiping, so the same actions sit in the card as bare icon buttons. */
+@media (hover: hover) and (pointer: fine) {
+  .cl-hint { display: none; }
+  .cl-track {
+    display: flex; align-items: center; padding-right: 8px; border-radius: var(--radius-card); border: 1px solid var(--glass-border);
+    background: var(--fill); box-shadow: inset 0 1px 0 var(--glass-highlight);
+  }
+  .cl-row .cl-face { flex: 1; min-width: 0; border: 0; background: none; box-shadow: none; }
+  .cl-lead, .cl-trail { position: static; width: auto; padding: 0; gap: 0; }
+  .cl-lead { order: 1; }
+  .cl-trail { order: 2; }
+  .cl-act { width: 44px; height: 44px; padding: 0; border-radius: 12px; transition: transform 0.15s var(--ease-out); }
+  .cl-act:is(.done, .edit, .del) { background: none; }
+  .cl-act.done { color: var(--accent); }
+  .cl-act.edit { color: color-mix(in oklab, var(--amber) 75%, var(--text)); }
+  .cl-act.del { color: var(--unwell); }
+  .cl-act:hover { transform: scale(1.12); }
+  .cl-act:focus-visible { outline-color: currentColor; }
+  .cl-act span { display: none; }
+}

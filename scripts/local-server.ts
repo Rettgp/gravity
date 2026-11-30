@@ -5,6 +5,7 @@
 import { createServer } from 'node:http';
 import { dirname } from 'node:path';
 import { addDays, FilePhotos, generateDemoDays, MemoryDb, normalizeEmail } from '@gravity/shared/server';
+import { buildCleaningRouter } from '../services/cleaning/src/router';
 import { buildCoreRouter } from '../services/core/src/router';
 import { buildJournalRouter } from '../services/journal/src/router';
 import { buildMealsRouter } from '../services/meals/src/router';
@@ -30,6 +31,7 @@ const meals = buildMealsRouter({ db, table: 'meals', allowlist });
 // Local-only: *.test hosts return a canned product page (price from ?price=, default 20) so price checks work offline.
 const realFetch = createHttpFetcher();
 const planner = buildPlannerRouter({ db, table: 'planner', allowlist, fetchPage: async (u) => (new URL(u).hostname.endsWith('.test') ? { finalUrl: u, html: '<script type="application/ld+json">{"@type":"Product","offers":{"price":' + Number(new URL(u).searchParams.get('price') ?? 20) + '}}</script><meta property="og:image" content="https://example.test/pic.png">' } : realFetch(u)) });
+const cleaning = buildCleaningRouter({ db, table: 'cleaning', allowlist });
 const trips = buildTripsRouter({ db, table: 'trips', allowlist });
 // No Google in local mode: the fake bounces straight back as if consent was granted, and invents believable numbers.
 const health = buildHealthRouter({
@@ -106,7 +108,7 @@ createServer(async (req, res) => {
     return send(res, 200, { ok: true });
   }
 
-  const routers = [['/api/core', core], ['/api/journal', journal], ['/api/health', health], ['/api/meals', meals], ['/api/planner', planner], ['/api/trips', trips]] as const;
+  const routers = [['/api/core', core], ['/api/journal', journal], ['/api/health', health], ['/api/meals', meals], ['/api/planner', planner], ['/api/trips', trips], ['/api/cleaning', cleaning]] as const;
   const match = routers.find(([prefix]) => url.pathname.startsWith(prefix));
   const out = match ? await match[1](r) : { status: 404, body: { error: 'Not found' } };
   send(res, out.status, out.body);

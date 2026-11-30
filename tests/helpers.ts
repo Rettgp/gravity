@@ -1,4 +1,5 @@
 import { MemoryDb, MemoryPhotos, type Req, type DayInput } from '@gravity/shared/server';
+import { buildCleaningRouter } from '../services/cleaning/src/router';
 import { buildCoreRouter } from '../services/core/src/router';
 import { buildJournalRouter } from '../services/journal/src/router';
 import { buildMealsRouter } from '../services/meals/src/router';
@@ -39,6 +40,7 @@ export function makeApp(allowed: string[] = FAMILY) {
     },
     sendEmail: async (m) => void emails.push(m),
   });
+  const cleaning = buildCleaningRouter({ db, table: 'cleaning', allowlist });
   const trips = buildTripsRouter({ db, table: 'trips', allowlist, now: () => new Date('2026-09-28T12:00:00Z') });
   const google = new FakeGoogle();
   const tokens = new MemoryTokens();
@@ -70,6 +72,7 @@ export function makeApp(allowed: string[] = FAMILY) {
     pages,
     emails,
     checkPrices: () => planner.checkPrices(),
+    cleaning: (who: Who | null, m: string, p: string, b?: unknown, q?: Record<string, string>) => call(cleaning, who, m, '/api/cleaning' + p, b, q),
     trips: (who: Who | null, m: string, p: string, b?: unknown, q?: Record<string, string>) => call(trips, who, m, '/api/trips' + p, b, q),
     journal: (who: Who | null, m: string, p: string, b?: unknown, q?: Record<string, string>) => call(journal, who, m, '/api/journal' + p, b, q),
   };

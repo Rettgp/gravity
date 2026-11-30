@@ -18,6 +18,7 @@ export interface ModuleManifest {
 /** Add a microservice's front-end entry here and it appears on the dashboard and landing page. */
 export const MODULES: ModuleManifest[] = [
   { id: 'journal', name: 'Journal', blurb: 'Meals, symptoms and the days someone felt unwell.', icon: 'book', path: '/app/journal' },
+  { id: 'cleaning', name: 'Cleaning', blurb: 'Periodic home cleaning, and what is due again.', icon: 'broom', path: '/app/cleaning' },
   { id: 'health', name: 'Health', blurb: 'Sleep, heart rate and activity from your watch and phone.', icon: 'heart', path: '/app/health' },
   { id: 'meals', name: 'Meal plan', short: 'Meals', blurb: 'Plan the week and build the grocery list.', icon: 'bowl', path: '/app/meals',
     sections: [

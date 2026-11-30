@@ -291,6 +291,7 @@ export class GravityStack extends Stack {
     const sesIdentity = props.priceAlertFrom?.trim().replace(/^.*<([^>]+)>\s*$/, '$1') || '*';
     planner.fn.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: [this.formatArn({ service: 'ses', resource: 'identity', resourceName: sesIdentity })] }));
     new Rule(this, 'PlannerPriceCheck', { schedule: Schedule.expression('cron(0 14 * * ? *)'), targets: [new LambdaFunction(planner.fn)] });
+    new GravityService(this, 'Cleaning', { name: 'cleaning', api, authorizer, allowlist });
     new GravityService(this, 'Trips', { name: 'trips', api, authorizer, allowlist, timeout: Duration.seconds(28) });
 
     // ---- Publish the SPA + runtime config ----------------------------------------------------------------------

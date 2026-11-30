@@ -6,6 +6,7 @@ A private, mobile-first family dashboard built from small microservices. First s
 apps/web          React 19 + Vite + Tailwind v4 PWA (light + dark)
 services/core     profiles, family, managed (child) profiles
 services/journal  daily meals, symptoms, unwell flag, sharing, insights
+services/cleaning shared periodic cleaning tasks, and when each goes old
 services/auth     Cognito triggers that enforce the email allowlist
 packages/shared   zod schemas, insights math, router + auth gate, DB abstraction
 infra             AWS CDK: Cognito (Google only), CloudFront + S3, API Gateway, Lambda, DynamoDB

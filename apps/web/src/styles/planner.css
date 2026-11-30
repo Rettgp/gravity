@@ -55,7 +55,6 @@
   /* Gravity primitives made see-through inside the planner */
   .input { background: var(--glass-bg-2); border-color: var(--glass-border); }
   .input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
-  select.input { padding-right: 12px; }
   .btn-ghost { background: var(--glass-bg-2); border-color: var(--glass-border); }
   .btn-danger { color: var(--t2); }
   .chip { background: var(--glass-bg-2); border-color: var(--glass-border); color: var(--ink-700); font-weight: 600; font-size: 13px; }
