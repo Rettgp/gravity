@@ -1,11 +1,13 @@
-import { ArrowLeft, Printer } from 'lucide-react'
-import { useEffect, type ReactNode } from 'react'
+import { ArrowLeft, FileDown, Printer } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { longDate, money, num, shortDate, time12 } from '../lib/format'
 import { GiftImage } from '../components/GiftImage'
 import { usePlanner, type Item } from '../data/PlannerContext'
 import { budgetSummary, giftCost, giftStats, hasCost, overallProgress } from '../data/derived'
-import { activeTags, prioRank } from '../data/giftTags'
+import { activeTags } from '../data/giftTags'
+import { giftGroups, giftPdf } from '../lib/giftPdf'
+import { downloadBlob } from '../lib/backup'
 import { withMealInfo } from '../data/meals'
 
 /** A gift's store link. The text is the whole address: iOS printing drops link annotations, and PDF viewers only make
@@ -65,13 +67,7 @@ const lines = (t?: string) =>
 
 function GiftExport({ gifts, buyer, title, currency }: { gifts: Item[]; buyer: string | null; title: string; currency: string }) {
   const m = (v: unknown) => money(v, currency)
-  const key = (v: unknown) => String(v ?? '').trim().toLowerCase()
-  const list = gifts.filter((g) => buyer == null || key(g.buyer) === key(buyer)).sort((a, b) => String(a.recipient).localeCompare(b.recipient) || prioRank(a) - prioRank(b) || String(a.idea).localeCompare(b.idea))
-  const byRecipient = new Map<string, Item[]>()
-  for (const g of list) {
-    const r = String(g.recipient ?? '').trim() || 'No recipient'
-    byRecipient.set(r, [...(byRecipient.get(r) ?? []), g])
-  }
+  const { list, byRecipient } = giftGroups(gifts, buyer)
   return (
     <>
       <header className="pr-header">
@@ -129,13 +125,45 @@ function GiftExport({ gifts, buyer, title, currency }: { gifts: Item[]; buyer: s
   )
 }
 
+// iOS Home Screen apps silently ignore window.print(), so print from a Safari window there.
+const iosHomeScreen = (navigator as Navigator & { standalone?: boolean }).standalone === true
+const printOrOpen = () => (iosHomeScreen ? window.open(location.href, '_blank') : window.print())
+
 export default function PrintView() {
   const { data, currency, year } = usePlanner()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const giftCol = params.get('gifts')
+  const isGifts = giftCol === 'gifts' || giftCol === 'bday_gifts'
+  const buyer = params.get('buyer')
+  const giftTitle = `${giftCol === 'gifts' ? 'Christmas' : 'Birthday'} Gifts ${year}`
+  const giftItems = isGifts ? (data?.collections[giftCol] as Item[] | undefined) : undefined
+
+  // Built ahead of the tap: iOS only allows the share sheet straight from a tap, not after slow work.
+  const [pdf, setPdf] = useState<File | null>(null)
+  useEffect(() => {
+    if (!giftItems) return
+    let cancelled = false
+    setPdf(null)
+    giftPdf(giftItems, buyer, giftTitle, currency).then((blob) => {
+      const name = `${giftTitle}${buyer ? ' - ' + buyer : ''}.pdf`.replace(/[\\/:*?"<>|]/g, '')
+      if (!cancelled) setPdf(new File([blob], name, { type: 'application/pdf' }))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [giftItems, buyer, giftTitle, currency])
+
+  const savePdf = () => {
+    if (!pdf) return
+    // The share sheet has "Save to Files"; desktop browsers just download.
+    if (navigator.canShare?.({ files: [pdf] })) navigator.share({ files: [pdf] }).catch(() => {})
+    else downloadBlob(pdf, pdf.name)
+  }
 
   useEffect(() => {
+    // The gift export offers two actions, so it waits for a choice.
+    if (iosHomeScreen || isGifts) return
     let cancelled = false
     // Wait for gift photos too, or they print blank.
     Promise.all([document.fonts?.ready, ...[...document.images].map((i) => i.decode().catch(() => {}))]).then(() => {
@@ -144,7 +172,7 @@ export default function PrintView() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [isGifts])
 
   if (!data) return null
   const c = data.collections
@@ -161,13 +189,18 @@ export default function PrintView() {
         <button className="btn btn-ghost btn-sm" onClick={() => navigate(-1)}>
           <ArrowLeft size={16} /> Back
         </button>
-        <button className="btn btn-sm" onClick={() => window.print()}>
-          <Printer size={16} /> Print / Save as PDF
+        <button className="btn btn-sm" onClick={printOrOpen}>
+          <Printer size={16} /> {isGifts ? 'Print' : 'Print / Save as PDF'}
         </button>
+        {isGifts && (
+          <button className="btn btn-sm" onClick={savePdf} disabled={!pdf}>
+            <FileDown size={16} /> {pdf ? 'Save as PDF' : 'Preparing PDF…'}
+          </button>
+        )}
       </div>
 
-      {giftCol === 'gifts' || giftCol === 'bday_gifts' ? (
-        <GiftExport gifts={get(giftCol)} buyer={params.get('buyer')} title={`${giftCol === 'gifts' ? 'Christmas' : 'Birthday'} Gifts ${year}`} currency={currency} />
+      {isGifts ? (
+        <GiftExport gifts={giftItems ?? []} buyer={buyer} title={giftTitle} currency={currency} />
       ) : (
       <>
       <header className="pr-header">
