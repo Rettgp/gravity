@@ -16,6 +16,7 @@ import { Profiles } from './pages/Profiles';
 const Cleaning = lazy(() => import('./modules/cleaning'));
 const Planner = lazy(() => import('./modules/planner'));
 const Trips = lazy(() => import('./modules/trips'));
+const SharedGifts = lazy(() => import('./pages/SharedGifts').then((m) => ({ default: m.SharedGifts })));
 const Landing = lazy(() => import('./pages/Landing').then((m) => ({ default: m.Landing })));
 
 /** OIDC return URL. Waits for the code exchange, then hands off to the router (never leaves a blank page). */
@@ -71,6 +72,8 @@ export function App() {
         <Route path="/" element={status === 'authed' ? <Navigate to="/app" replace /> : <Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/auth/callback" element={<AuthCallback />} />
+        {/* Public: a read-only gift list behind a share link. Needs no sign-in, and shows only what the server sends. */}
+        <Route path="/s/:token" element={<SharedGifts />} />
         <Route path="/app" element={<Protected />}>
           <Route index element={<Dashboard />} />
           <Route path="journal" element={<JournalPage />} />

@@ -72,6 +72,7 @@ export function makeApp(allowed: string[] = FAMILY) {
     pages,
     emails,
     checkPrices: () => planner.checkPrices(),
+    viewShare: (token: string) => planner.viewShare(token),
     cleaning: (who: Who | null, m: string, p: string, b?: unknown, q?: Record<string, string>) => call(cleaning, who, m, '/api/cleaning' + p, b, q),
     trips: (who: Who | null, m: string, p: string, b?: unknown, q?: Record<string, string>) => call(trips, who, m, '/api/trips' + p, b, q),
     journal: (who: Who | null, m: string, p: string, b?: unknown, q?: Record<string, string>) => call(journal, who, m, '/api/journal' + p, b, q),

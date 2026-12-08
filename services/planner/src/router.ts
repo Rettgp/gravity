@@ -10,10 +10,12 @@ import {
   PLANNER_MIN_YEAR,
   plannerItemSk,
   createRouter,
+  parse,
   type Db,
   type Route,
 } from '@gravity/shared/server';
 import { PriceError, checkAndSave, createHttpFetcher, fetchImage, fetchPrice, logEmail, mergeTracker, runScheduled, type FetchPage, type PriceCtx, type SendEmail } from './prices.js';
+import { createShareSchema, shareService, updateShareSchema } from './shares.js';
 import { plannerStore, type Doc } from './store.js';
 
 export const PLANNER_PREFIX = '/api/planner';
@@ -72,6 +74,7 @@ const validateImport = (body: Doc) => {
 export function buildPlannerRouter({ db, table, allowlist, now = () => new Date(), fetchPage = createHttpFetcher(), sendEmail = logEmail }: PlannerDeps) {
   const store = plannerStore(db, table, now);
   const ctx: PriceCtx = { store, allowlist, fetchPage, sendEmail, now };
+  const shares = shareService(db, table, store, now);
   const isGiftCollection = (c: string) => (PLANNER_GIFT_COLLECTIONS as readonly string[]).includes(c);
   const ok = { ok: true };
   const isNoteCollection = (c: string) => (PLANNER_NOTE_COLLECTIONS as readonly string[]).includes(c);
@@ -191,6 +194,22 @@ export function buildPlannerRouter({ db, table, allowlist, now = () => new Date(
         return ok;
       },
     },
+    { method: 'GET', path: '/years/:year/shares', handler: async ({ params }) => ({ shares: await shares.list(year(params.year!)) }) },
+    {
+      method: 'POST',
+      path: '/years/:year/shares',
+      handler: async ({ params, body, user }) => ({ share: await shares.create(year(params.year!), parse(createShareSchema, jsonBody(body)), user.email) }),
+    },
+    { method: 'PUT', path: '/shares/:id', handler: async ({ params, body, user }) => ({ share: await shares.update(params.id!, parse(updateShareSchema, jsonBody(body)), user.email) }) },
+    { method: 'POST', path: '/shares/:id/rotate', handler: async ({ params, user }) => ({ share: await shares.rotate(params.id!, user.email) }) },
+    {
+      method: 'DELETE',
+      path: '/shares/:id',
+      handler: async ({ params }) => {
+        await shares.remove(params.id!);
+        return ok;
+      },
+    },
     {
       method: 'POST',
       path: '/link-image',
@@ -226,5 +245,7 @@ export function buildPlannerRouter({ db, table, allowlist, now = () => new Date(
   return Object.assign(router, {
     /** Scheduled entry point (EventBridge), not reachable over HTTP. */
     checkPrices: () => runScheduled(ctx),
+    /** GET /api/share/<token>: the public, read-only gift page. Not behind the family gate; see shares.ts. */
+    viewShare: (token: string) => shares.view(token),
   });
 }

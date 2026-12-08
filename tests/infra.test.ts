@@ -54,11 +54,13 @@ describe('infra: nobody but the family', () => {
     });
   });
 
-  it('protects EVERY API route with the JWT authorizer', () => {
+  it('protects EVERY API route with the JWT authorizer, except the one read-only gift share route', () => {
     const routes = t.findResources('AWS::ApiGatewayV2::Route');
     const keys = Object.values(routes).map((r: any) => r.Properties);
     expect(keys.length).toBeGreaterThanOrEqual(2);
-    for (const r of keys) {
+    const open = keys.filter((r: any) => r.AuthorizationType !== 'JWT').map((r: any) => r.RouteKey);
+    expect(open).toEqual(['GET /api/share/{token}']);
+    for (const r of keys.filter((r: any) => r.RouteKey !== 'GET /api/share/{token}')) {
       expect(r.AuthorizationType, r.RouteKey).toBe('JWT');
       expect(r.AuthorizerId, r.RouteKey).toBeDefined();
     }

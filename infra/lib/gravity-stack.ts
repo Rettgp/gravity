@@ -1,7 +1,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { CfnOutput, Duration, Fn, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
-import { CfnStage, HttpApi, CorsHttpMethod } from 'aws-cdk-lib/aws-apigatewayv2';
+import { CfnStage, HttpApi, HttpMethod, CorsHttpMethod } from 'aws-cdk-lib/aws-apigatewayv2';
+import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import {
   AllowedMethods,
@@ -290,6 +291,9 @@ export class GravityStack extends Stack {
     // Scoped to the sender identity when it is known (a bare email address; a domain sender would need the domain identity).
     const sesIdentity = props.priceAlertFrom?.trim().replace(/^.*<([^>]+)>\s*$/, '$1') || '*';
     planner.fn.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: [this.formatArn({ service: 'ses', resource: 'identity', resourceName: sesIdentity })] }));
+    // Gift share links: the ONE route without the JWT authorizer. The planner Lambda serves only a read-only, whitelisted
+    // gift list for a 192-bit token here (services/planner/src/shares.ts); the stage throttle still applies.
+    api.addRoutes({ path: '/api/share/{token}', methods: [HttpMethod.GET], integration: new HttpLambdaIntegration('ShareIntegration', planner.fn) });
     new Rule(this, 'PlannerPriceCheck', { schedule: Schedule.expression('cron(0 14 * * ? *)'), targets: [new LambdaFunction(planner.fn)] });
     new GravityService(this, 'Cleaning', { name: 'cleaning', api, authorizer, allowlist });
     new GravityService(this, 'Trips', { name: 'trips', api, authorizer, allowlist, timeout: Duration.seconds(28) });

@@ -32,5 +32,16 @@ export const handler = async (event: Parameters<typeof api>[0] | { source?: stri
     console.log('scheduled price check', await router.checkPrices());
     return;
   }
-  return api(event as Parameters<typeof api>[0]);
+  const req = event as Parameters<typeof api>[0];
+  // The one public route (no authorizer at the gateway): a read-only gift share page. Everything else stays gated.
+  const share = /^\/api\/share\/([^/]+)\/?$/.exec(req.rawPath ?? '');
+  if (share) {
+    const res = req.requestContext.http.method === 'GET' ? await router.viewShare(decodeURIComponent(share[1]!)) : { status: 405, body: { error: 'Method not allowed' } };
+    return {
+      statusCode: res.status,
+      headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer' },
+      body: JSON.stringify(res.body),
+    };
+  }
+  return api(req);
 };

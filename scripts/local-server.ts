@@ -108,6 +108,12 @@ createServer(async (req, res) => {
     return send(res, 200, { ok: true });
   }
 
+  const share = /^\/api\/share\/([^/]+)\/?$/.exec(url.pathname);
+  if (share) {
+    const out = r.method === 'GET' ? await planner.viewShare(decodeURIComponent(share[1]!)) : { status: 405, body: { error: 'Method not allowed' } };
+    return send(res, out.status, out.body);
+  }
+
   const routers = [['/api/core', core], ['/api/journal', journal], ['/api/health', health], ['/api/meals', meals], ['/api/planner', planner], ['/api/trips', trips], ['/api/cleaning', cleaning]] as const;
   const match = routers.find(([prefix]) => url.pathname.startsWith(prefix));
   const out = match ? await match[1](r) : { status: 404, body: { error: 'Not found' } };

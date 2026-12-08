@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { Cake, ChevronUp, EyeOff, RefreshCw, ExternalLink, Gift, Pencil, Printer, Store, TreePine, User, X } from 'lucide-react'
+import { Cake, ChevronUp, EyeOff, RefreshCw, ExternalLink, Gift, Link2, Pencil, Printer, Store, TreePine, User, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
@@ -9,6 +9,7 @@ import { AddButton, Empty, Fab, PageHeader, ProgressCard, SearchBar, Stat, StatG
 import { useEditor } from '../components/useEditor'
 import { MemberBar } from '../components/MemberBar'
 import { Sheet } from '../components/Sheet'
+import { ShareLinks } from '../components/ShareLinks'
 import { Themed } from '../components/Themed'
 import { ApiError, usePlannerApi } from '../data/api'
 import { money, num } from '../lib/format'
@@ -107,6 +108,7 @@ export default function Gifts() {
   const [openId, setOpenId] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [sharing, setSharing] = useState(false)
   const navigate = useNavigate()
   const tags = birthday ? BIRTHDAY_TAGS : GIFT_TAGS
   const next = FAMILY.map((f) => ({ ...f, ...nextBirthday(f.born) })).sort((a, b) => a.days - b.days)[0]!
@@ -268,11 +270,17 @@ export default function Gifts() {
       <div className="toolbar no-print" style={{ marginBottom: 10 }}>
         <SearchBar value={q} onChange={setQ} placeholder="Search recipients or gift ideas…" />
         {all.length > 0 && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setExporting(true)}>
-            <Printer size={16} /> Export Gifts PDF
-          </button>
+          <>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSharing(true)}>
+              <Link2 size={16} /> Share gifts
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setExporting(true)}>
+              <Printer size={16} /> Export Gifts PDF
+            </button>
+          </>
         )}
       </div>
+      <ShareLinks collection={col('gifts')} buyers={buyers} recipients={[...recipients.values()].filter((r) => all.some((g) => String(g.recipient ?? '').trim().toLowerCase() === r.toLowerCase()))} creating={sharing} setCreating={setSharing} />
       {shownPeople.length > 1 && (
         <div className="tag-filter no-print" role="group" aria-label="Filter by people">
           <span className="eyebrow">People</span>

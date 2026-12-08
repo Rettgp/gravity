@@ -556,3 +556,57 @@ body:has(.planner .print-view) .app-shell::before { background: white; }
   .gifts-fab-text { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .gifts-fab a { transition: none; } .gt-refresh { animation: none; } }
+
+/* ---- Gift share links (owner list + sheets) ---- */
+.share-card{display: grid; gap: 6px; margin-bottom: 14px; padding: 14px;}
+.share-head{display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;}
+.share-head .section-title{margin: 0;}
+.share-row{display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border: 0; border-radius: var(--radius-ctl); background: none; color: inherit; text-align: left; cursor: pointer; font: inherit;}
+.share-row:hover{background: var(--sel-bg); box-shadow: var(--sel-shadow);}
+.share-row.ended{opacity: .72;}
+.share-icon{width: 40px; height: 40px; flex-shrink: 0; display: grid; place-items: center; border-radius: 12px; background: var(--glass-bg-2); color: var(--t1);}
+.share-main{flex: 1; min-width: 0; display: grid; gap: 2px;}
+.share-title{font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+.share-badges{display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px;}
+.share-form{display: grid; gap: 18px;}
+.share-form .eyebrow{display: block; margin-bottom: 8px;}
+.share-form .tag-filter-chips + .tag-filter-chips{margin-top: 8px;}
+.share-form label.field{display: grid; gap: 6px;}
+.share-checks{display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;}
+.share-checks .check{min-height: 44px; font-size: 14px;}
+.share-form p{margin: 8px 0 0;}
+.share-note{display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: var(--radius-ctl); background: var(--sel-bg); box-shadow: var(--sel-shadow); line-height: 1.5;}
+.share-note svg{flex-shrink: 0; color: var(--accent);}
+.share-error{color: var(--unwell);}
+.share-actions{display: flex; flex-wrap: wrap; gap: 8px;}
+.share-stats{display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;}
+.share-stats > div{display: grid; gap: 2px; padding: 12px; border-radius: var(--radius-ctl); background: var(--glass-bg-2);}
+.share-stats strong{font-family: var(--font-display); font-size: 22px;}
+.share-stats .share-last{font-size: 17px;}
+.share-visits{margin: 0; padding-left: 18px; display: grid; gap: 4px;}
+
+/* ---- The public gift share page (/s/<token>): glass over the field, phone first ---- */
+.shared-page{position: relative; max-width: 640px; margin: 0 auto; padding: 16px 16px 40px; display: grid; gap: 16px; color: var(--text);}
+.shared-page::before{content: ''; position: fixed; inset: 0; z-index: -1; background: var(--field);}
+.shared-top{display: flex; align-items: center; justify-content: space-between; min-height: 44px;}
+.shared-top .badge{gap: 6px;}
+.shared-page header .eyebrow{margin: 8px 0 4px;}
+.shared-title{margin: 0; font-family: var(--font-display); font-size: clamp(26px, 6vw, 34px); color: var(--t1); line-height: 1.15;}
+.shared-page .page-sub{margin: 6px 0 0;}
+.shared-group{display: grid; gap: 14px; padding: 16px;}
+.shared-group-head{display: flex; align-items: baseline; justify-content: space-between; gap: 12px;}
+.shared-group-head .section-title{margin: 0;}
+.shared-gift{display: flex; gap: 12px; align-items: flex-start;}
+.shared-gift + .shared-gift{padding-top: 14px; border-top: 1px solid var(--cream-200);}
+.shared-thumb{width: 64px; height: 64px; flex-shrink: 0; object-fit: contain; border-radius: 12px; background: white; border: 1px solid var(--cream-200);}
+.shared-thumb.placeholder{padding: 10px; box-sizing: border-box;}
+.shared-gift-main{flex: 1; min-width: 0; display: grid; gap: 4px; justify-items: start;}
+.shared-gift-main h3{margin: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere;}
+.shared-gift-main p{margin: 0;}
+.shared-store{margin-top: 4px; gap: 6px;}
+.shared-empty{padding: 16px;}
+.shared-foot{text-align: center; margin: 8px 0 0;}
+.shared-missing{display: grid; gap: 12px; padding: 24px 20px; margin-top: 15vh;}
+.shared-missing h1{margin: 0; font-family: var(--font-display); font-size: 24px; line-height: 1.25;}
+.shared-missing p{margin: 0; line-height: 1.5;}
+.shared-missing-icon{width: 56px; height: 56px; display: grid; place-items: center; border-radius: 16px; background: color-mix(in oklab, var(--A3) 22%, var(--glass-bg-2)); color: var(--text);}
